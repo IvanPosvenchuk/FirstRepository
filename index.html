@@ -1,0 +1,144 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Расчёт стоимости 3D-печати</title>
+<style>
+  :root{--bg:#f5f6f8;--card:#fff;--ink:#1c1e21;--muted:#6b7280;--line:#e5e7eb;--accent:#2563eb}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+  main{max-width:860px;margin:0 auto;padding:24px 16px 64px}
+  h1{font-size:22px;margin:0 0 4px}
+  p.sub{color:var(--muted);margin:0 0 20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+  .card h2{font-size:15px;margin:0 0 14px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+  input[type=number],input[type=text]{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:15px;background:#fff}
+  input[type=number]:focus{outline:2px solid #bfdbfe;border-color:var(--accent)}
+  .note{font-size:12px;color:var(--muted);margin-top:5px}
+  .out{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:14px}
+  .out .val{font-size:22px;font-weight:700;margin-top:2px}
+  .out .lbl{font-size:12px;color:var(--muted)}
+  .sep{border-top:1px solid var(--line);margin:14px 0}
+  .hint{font-size:12px;color:var(--muted);line-height:1.5}
+  code{background:#eef2f7;padding:1px 5px;border-radius:5px;font-size:12px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Расчёт стоимости 3D-печати</h1>
+  <p class="sub">Калькулятор.</p>
+
+  <div class="card">
+    <h2>Исходные данные заказа</h2>
+    <div class="grid">
+      <div><label>Масса модели, г</label><input id="mass" type="number" value="118" min="0" step="0.1"></div>
+      <div><label>Поддержки, %</label><input id="supports" type="number" value="0" min="0" max="100" step="1"></div>
+      <div><label>Время печати, чч:мм:сс</label><input id="printTime" type="text" value="04:35:00" placeholder="04:35:00"></div>
+      <div><label>Время проектирования, ч</label><input id="designTime" type="number" value="0.5" min="0" step="0.01"></div>
+      <div><label>Время постобработки, ч</label><input id="postTime" type="number" value="0" min="0" step="0.01"></div>
+      <div><label>Цена филамента за кг, руб</label><input id="filamentPrice" type="number" value="34.8" min="0" step="0.01"></div>
+      <div><label>Количество изделий, шт</label><input id="qty" type="number" value="2" min="1" step="1"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Постоянные значения (настройки)</h2>
+    <div class="grid">
+      <div><label>Стоимость принтера, бел.руб</label><input id="printerCost" type="number" value="1000" min="0" step="1"></div>
+      <div><label>Ресурс принтера, час</label><input id="printerLife" type="number" value="1000" min="1" step="1"></div>
+      <div><label>Потребляемая мощность, Вт</label><input id="power" type="number" value="100" min="0" step="1"></div>
+      <div><label>Цена э/э за кВт·ч, руб</label><input id="elecPrice" type="number" value="0.258" min="0" step="0.001"></div>
+      <div><label>Ставка проектировщика, руб/ч</label><input id="designRate" type="number" value="10" min="0" step="0.1"></div>
+      <div><label>Ставка постобработки, руб/ч</label><input id="postRate" type="number" value="5" min="0" step="0.1"></div>
+      <div><label>Расходники в месяц, руб</label><input id="consumMonth" type="number" value="30" min="0" step="1"></div>
+      <div><label>Ресурс расходников, ч/месяц</label><input id="consumLife" type="number" value="150" min="1" step="1"></div>
+      <div><label>Наценка за срочность, %</label><input id="urgencyPct" type="number" value="20" min="0" max="100" step="1"></div>
+      <div><label>Маржинальность, %</label><input id="marginPct" type="number" value="30" min="0" max="100" step="1"></div>
+    </div>
+    <p class="note">Время печати вводите в формате чч:мм:сс — например, 04:35:00.</p>
+  </div>
+
+  <div class="card">
+    <h2>Результат</h2>
+    <div class="out">
+      <div><div class="lbl">Себестоимость 1 шт, руб</div><div class="val" id="outCost">—</div></div>
+      <div><div class="lbl">Цена 1 шт (с маржой), руб</div><div class="val" id="outPrice">—</div></div>
+      <div><div class="lbl">Срочная цена 1 шт, руб</div><div class="val" id="outUrgent">—</div></div>
+      <div><div class="lbl">Итого за заказ, руб</div><div class="val" id="outTotal">—</div></div>
+    </div>
+    <div class="sep"></div>
+    <div class="hint">
+      Расчёт: пластик = масса × цена/кг; э/э = мощность(кВт) × часы печати × тариф;
+      амортизация принтера = стоимость принтера / ресурс в час × часы печати;
+      расходники = (расходники в месяц / ресурс расходников) × часы печати;
+      проектирование и постобработка — по ставкам. Себестоимость делится на количество изделий.
+      Цена = себестоимость × (1 + маржинальность/100); срочная = цена × (1 + наценка/100).
+    </div>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+function hmsToHours(v){
+  if(typeof v === 'number') return v;
+  const s = String(v).trim();
+  if(/^\d+(\.\d+)?$/.test(s)) return parseFloat(s);
+  const parts = s.split(':').map(x => parseInt(x,10) || 0);
+  if(parts.length === 1) return parts[0];
+  if(parts.length === 2) return parts[0] + parts[1]/60;
+  return parts[0] + parts[1]/60 + parts[2]/3600;
+}
+function fmt(n){ return isFinite(n) ? n.toFixed(2).replace(/\.?0+$/,'') : '—'; }
+
+function calc(){
+  const mass = parseFloat($('mass').value) || 0;
+  const supportsPct = parseFloat($('supports').value) || 0;
+  const printH = hmsToHours($('printTime').value);
+  const designH = parseFloat($('designTime').value) || 0;
+  const postH = parseFloat($('postTime').value) || 0;
+  const filamentPerKg = parseFloat($('filamentPrice').value) || 0;
+  const qty = Math.max(1, parseInt($('qty').value) || 1);
+
+  const printerCost = parseFloat($('printerCost').value) || 0;
+  const printerLife = parseFloat($('printerLife').value) || 1;
+  const powerW = parseFloat($('power').value) || 0;
+  const elecPerKwh = parseFloat($('elecPrice').value) || 0;
+  const designRate = parseFloat($('designRate').value) || 0;
+  const postRate = parseFloat($('postRate').value) || 0;
+  const consumMonth = parseFloat($('consumMonth').value) || 0;
+  const consumLife = parseFloat($('consumLife').value) || 1;
+  const urgencyPct = parseFloat($('urgencyPct').value) || 0;
+  const marginPct = parseFloat($('marginPct').value) || 0;
+
+  const totalMassG = mass * (1 + supportsPct/100);
+  const plasticCost = (totalMassG/1000) * filamentPerKg;
+  const elecCost = (powerW/1000) * printH * elecPerKwh;
+  const amortPerHour = printerCost / printerLife;
+  const amortCost = amortPerHour * printH;
+  const consumPerHour = consumMonth / consumLife;
+  const consumCost = consumPerHour * printH;
+  const designCost = designRate * designH;
+  const postCost = postRate * postH;
+
+  const totalCost = plasticCost + elecCost + amortCost + consumCost + designCost + postCost;
+  const costPerUnit = totalCost / qty;
+  const pricePerUnit = costPerUnit * (1 + marginPct/100);
+  const urgentPerUnit = pricePerUnit * (1 + urgencyPct/100);
+
+  $('outCost').textContent = fmt(costPerUnit);
+  $('outPrice').textContent = fmt(pricePerUnit);
+  $('outUrgent').textContent = fmt(urgentPerUnit);
+  $('outTotal').textContent = fmt(pricePerUnit * qty);
+}
+
+['mass','supports','printTime','designTime','postTime','filamentPrice','qty',
+ 'printerCost','printerLife','power','elecPrice','designRate','postRate',
+ 'consumMonth','consumLife','urgencyPct','marginPct'].forEach(id =>
+  $(id).addEventListener('input', calc));
+calc();
+</script>
+</body>
+</html>
